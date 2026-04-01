@@ -1,0 +1,18 @@
+{
+  "id": "upload_4",
+  "type": "upload",
+  "payload": {
+    "files": [
+      "Gulf_Coast_Switchgear_Bid_Response.pdf",
+      "Vendor_Bid_Response_Alternatives.pdf",
+      "Vendor_Bid_Response_Apex_Power_Systems.pdf",
+      "Vendor_Bid_Response_Frontier_Industrial.pdf",
+      "Vendor_Bid_Response_Northstar_Technologies.pdf"
+    ],
+    "schema": "consent-review",
+    "engine": "claude",
+    "mode": "procurement",
+    "jobName": "Bid 6"
+  },
+  "prompt": "5 contracts have been uploaded to data/contracts/:\n- Gulf_Coast_Switchgear_Bid_Response.pdf\n- Vendor_Bid_Response_Alternatives.pdf\n- Vendor_Bid_Response_Apex_Power_Systems.pdf\n- Vendor_Bid_Response_Frontier_Industrial.pdf\n- Vendor_Bid_Response_Northstar_Technologies.pdf\n\nFollow the Full Extraction Workflow in CLAUDE.md:\n1. Convert all documents to text\n2. This is a PROCUREMENT upload. Follow the PROCUREMENT MODE workflow in CLAUDE.md.\nJob name: Bid 6\nRun two-pass schema discovery, then extract with discovered schema, then build manifest with --mode procurement. — spawn up to 10 parallel Sonnet agents per wave, 5 docs each\n3. After each wave completes, rebuild the manifest and copy to UI so the grid populates progressively\n4. Continue until all documents are extracted"
+}

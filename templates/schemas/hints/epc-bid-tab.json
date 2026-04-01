@@ -1,0 +1,30 @@
+{
+  "name": "EPC Bid Tab (Hint)",
+  "description": "Starting-point hint for EPC bid tabulation. The discovery agent will refine this based on actual documents.",
+  "defaultWeights": {
+    "base_price": 0.40,
+    "lead_time_weeks": 0.25,
+    "warranty_months": 0.20,
+    "payment_terms_days": 0.15
+  },
+  "columns": [
+    {"id": "base_price", "label": "Base Price", "prompt": "Extract the total base contract price. May be labelled 'contract price', 'lump sum price', 'total bid price', 'bid amount', or similar.", "type": "number", "numeric": true, "lowerIsBetter": true},
+    {"id": "lead_time_weeks", "label": "Lead Time (weeks)", "prompt": "Extract the delivery or lead time in weeks. Convert months to weeks if needed.", "type": "number", "numeric": true, "lowerIsBetter": true},
+    {"id": "delivery_location", "label": "Delivery Location", "prompt": "Extract the delivery location or destination.", "type": "string", "numeric": false},
+    {"id": "incoterms", "label": "Incoterms", "prompt": "Extract the Incoterms (e.g. EXW, FOB, CIF, DAP, DDP).", "type": "string", "numeric": false},
+    {"id": "warranty_months", "label": "Warranty (months)", "prompt": "Extract the warranty period in months. Convert years to months if needed.", "type": "number", "numeric": true, "lowerIsBetter": false},
+    {"id": "commissioning_included", "label": "Commissioning Included", "prompt": "Is commissioning, start-up, or site acceptance testing included in scope?", "type": "boolean", "numeric": false},
+    {"id": "training_included", "label": "Training Included", "prompt": "Is operator or maintenance training included in scope?", "type": "boolean", "numeric": false},
+    {"id": "spare_parts_included", "label": "Spare Parts Included", "prompt": "Are recommended spare parts included in scope?", "type": "boolean", "numeric": false},
+    {"id": "performance_guarantee", "label": "Performance Guarantee", "prompt": "Extract any performance guarantee or efficiency guarantee provided.", "type": "string", "numeric": false},
+    {"id": "liquidated_damages", "label": "Liquidated Damages", "prompt": "Extract the liquidated damages clause for late delivery.", "type": "string", "numeric": false},
+    {"id": "liability_cap", "label": "Liability Cap", "prompt": "Extract the total liability cap as a percentage of contract value or absolute amount.", "type": "string", "numeric": false},
+    {"id": "payment_terms_days", "label": "Payment Terms (days net)", "prompt": "Extract payment terms as number of days net. Net-30 = 30, Net-60 = 60, etc.", "type": "number", "numeric": true, "lowerIsBetter": false},
+    {"id": "advance_payment_pct", "label": "Advance Payment (%)", "prompt": "Extract advance payment percentage required.", "type": "number", "numeric": true, "lowerIsBetter": true},
+    {"id": "retention_pct", "label": "Retention (%)", "prompt": "Extract retention percentage held until final acceptance.", "type": "number", "numeric": true, "lowerIsBetter": true},
+    {"id": "escalation_clause", "label": "Price Escalation", "prompt": "Is there a price escalation or price adjustment clause?", "type": "boolean", "numeric": false},
+    {"id": "exceptions_to_specs", "label": "Technical Exceptions", "prompt": "List any exceptions or deviations to the technical specification.", "type": "string", "numeric": false},
+    {"id": "exceptions_to_commercial", "label": "Commercial Exceptions", "prompt": "List any exceptions or deviations to the commercial terms.", "type": "string", "numeric": false},
+    {"id": "certifications", "label": "Certifications", "prompt": "List certifications, standards compliance, or third-party approvals offered.", "type": "string", "numeric": false}
+  ]
+}

@@ -4,7 +4,7 @@
       "command": "bun",
       "args": ["./channel/ui-bridge.ts"],
       "env": {
-        "PATH": "/home/sarturko/.bun/bin:/usr/local/bin:/usr/bin:/bin"
+        "PATH": "/Users/aditya/.bun/bin:/usr/local/bin:/usr/bin:/bin"
       }
     }
   }

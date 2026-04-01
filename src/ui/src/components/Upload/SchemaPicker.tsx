@@ -50,9 +50,11 @@ const SCHEMAS: SchemaOption[] = [
 interface SchemaPickerProps {
   selected: string | null;
   onSelect: (schemaId: string) => void;
+  hidden?: boolean;
 }
 
-export function SchemaPicker({ selected, onSelect }: SchemaPickerProps) {
+export function SchemaPicker({ selected, onSelect, hidden }: SchemaPickerProps) {
+  if (hidden) return null;
   return (
     <div className="mt-8">
       <p className="text-sm font-semibold text-slate-700 mb-3">Choose extraction schema</p>

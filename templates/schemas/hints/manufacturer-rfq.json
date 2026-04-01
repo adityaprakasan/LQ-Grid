@@ -1,0 +1,27 @@
+{
+  "name": "Manufacturer RFQ (Hint)",
+  "description": "Starting-point hint for manufacturer component/material RFQ comparison.",
+  "defaultWeights": {
+    "unit_price_tier1": 0.45,
+    "lead_time_weeks": 0.20,
+    "warranty_months": 0.20,
+    "payment_terms_days": 0.15
+  },
+  "columns": [
+    {"id": "unit_price_tier1", "label": "Unit Price (Tier 1)", "prompt": "Extract unit price at minimum order quantity or Tier 1 volume.", "type": "number", "numeric": true, "lowerIsBetter": true},
+    {"id": "unit_price_tier2", "label": "Unit Price (Tier 2)", "prompt": "Extract unit price at medium volume or Tier 2 quantity break.", "type": "number", "numeric": true, "lowerIsBetter": true},
+    {"id": "unit_price_tier3", "label": "Unit Price (Tier 3)", "prompt": "Extract unit price at highest volume or Tier 3 quantity break.", "type": "number", "numeric": true, "lowerIsBetter": true},
+    {"id": "moq", "label": "MOQ", "prompt": "Extract the minimum order quantity.", "type": "number", "numeric": true, "lowerIsBetter": true},
+    {"id": "lead_time_weeks", "label": "Lead Time (weeks)", "prompt": "Extract standard production lead time in weeks.", "type": "number", "numeric": true, "lowerIsBetter": true},
+    {"id": "tooling_cost", "label": "Tooling Cost", "prompt": "Extract one-time tooling, tooling amortization, or die cost.", "type": "number", "numeric": true, "lowerIsBetter": true},
+    {"id": "tooling_ownership", "label": "Tooling Ownership", "prompt": "Who owns the tooling after amortization — buyer or supplier?", "type": "string", "numeric": false},
+    {"id": "payment_terms_days", "label": "Payment Terms (days net)", "prompt": "Extract payment terms as days net.", "type": "number", "numeric": true, "lowerIsBetter": false},
+    {"id": "incoterms", "label": "Incoterms", "prompt": "Extract Incoterms (EXW, FOB, CIF, etc.).", "type": "string", "numeric": false},
+    {"id": "warranty_months", "label": "Warranty (months)", "prompt": "Extract warranty period in months.", "type": "number", "numeric": true, "lowerIsBetter": false},
+    {"id": "annual_price_reduction_pct", "label": "Annual Price Reduction (%)", "prompt": "Extract annual price reduction or year-on-year cost-down commitment.", "type": "number", "numeric": true, "lowerIsBetter": false},
+    {"id": "index_escalation", "label": "Index Escalation", "prompt": "Is pricing subject to index-based escalation (e.g. steel index, CPI)?", "type": "boolean", "numeric": false},
+    {"id": "defect_liability_pct", "label": "Defect Liability (%)", "prompt": "Extract defect liability or PPM liability as a percentage of part value.", "type": "number", "numeric": true, "lowerIsBetter": false},
+    {"id": "packaging_included", "label": "Packaging Included", "prompt": "Is packaging included in quoted price?", "type": "boolean", "numeric": false},
+    {"id": "approved_standards", "label": "Standards / Approvals", "prompt": "List quality standards, approvals, or certifications offered (e.g. IATF 16949, ISO 9001, PPAP).", "type": "string", "numeric": false}
+  ]
+}

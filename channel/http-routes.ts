@@ -9,6 +9,7 @@ import { join } from 'path'
 
 const VALID_SCHEMAS = new Set(['consent-review', 'ma-dd-standard', 'data-mapping', 'custom'])
 const VALID_ENGINES = new Set(['claude', 'isaacus'])
+const VALID_MODES = new Set(['contract_review', 'procurement'])
 
 /** Check that a resolved path stays within the allowed base directory. */
 function isSafePath(base: string, requested: string): boolean {
@@ -123,6 +124,8 @@ async function handleUpload(req: Request, ctx: RouteContext) {
   let customColumns = ''
   let engine = 'claude'
   let apiKey = ''
+  let mode = 'contract_review'
+  let jobName = ''
 
   for (const [key, value] of formData.entries()) {
     if (key === 'schema' && typeof value === 'string') {
@@ -131,6 +134,9 @@ async function handleUpload(req: Request, ctx: RouteContext) {
     if (key === 'engine' && typeof value === 'string') {
       engine = VALID_ENGINES.has(value) ? value : 'claude'; continue }
     if (key === 'api_key' && typeof value === 'string') { apiKey = value; continue }
+    if (key === 'mode' && typeof value === 'string') {
+      mode = VALID_MODES.has(value) ? value : 'contract_review'; continue }
+    if (key === 'job_name' && typeof value === 'string') { jobName = value; continue }
     if (!(value instanceof File)) continue
     let name = value.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 200)
     if (name.startsWith('.')) name = '_' + name
@@ -145,7 +151,11 @@ async function handleUpload(req: Request, ctx: RouteContext) {
 
   if (files.length > 0) {
     let schemaInstruction: string
-    if (schema === 'custom' && customColumns) {
+    if (mode === 'procurement') {
+      schemaInstruction = `This is a PROCUREMENT upload. Follow the PROCUREMENT MODE workflow in CLAUDE.md.
+Job name: ${jobName || 'Procurement Review'}
+Run two-pass schema discovery, then extract with discovered schema, then build manifest with --mode procurement.`
+    } else if (schema === 'custom' && customColumns) {
       schemaInstruction = `The user defined a CUSTOM schema. Create a schema JSON from these columns and save it to templates/schemas/custom.json, then use it for extraction:\n` + customColumns
     } else {
       schemaInstruction = `Extract using the ${schema} schema (templates/schemas/${schema}.json)`
@@ -185,7 +195,7 @@ async function handleUpload(req: Request, ctx: RouteContext) {
 
     const requestData = {
       id: reqId, type: 'upload',
-      payload: { files, schema, engine, customColumns: customColumns || undefined },
+      payload: { files, schema, engine, mode, jobName: jobName || undefined, customColumns: customColumns || undefined },
       prompt,
     }
     writeFileSync(join(ctx.requestsDir, `${reqId}.json`), JSON.stringify(requestData, null, 2))

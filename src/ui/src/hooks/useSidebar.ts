@@ -49,6 +49,22 @@ export function useSidebar() {
     setWidth(420);
   };
 
+  const openAdjustment = () => {
+    setSelectedCell(null);
+    setPreviewDocId(null);
+    setCounterpartyName(null);
+    setMode('adjustment');
+    setWidth(400);
+  };
+
+  const openWeighting = () => {
+    setSelectedCell(null);
+    setPreviewDocId(null);
+    setCounterpartyName(null);
+    setMode('weighting');
+    setWidth(400);
+  };
+
   const toggleChat = () => {
     if (mode === 'chat') { close(); } else {
       setSelectedCell(null); setPreviewDocId(null); setCounterpartyName(null);
@@ -73,6 +89,6 @@ export function useSidebar() {
     width, setWidth, isOpen: mode !== 'none',
     openCellDetail, openDocPreview, openColumnEditor,
     openActions, openGrouping, openCounterpartyProfile,
-    openCounterpartyList, toggleChat, close,
+    openCounterpartyList, openAdjustment, openWeighting, toggleChat, close,
   };
 }

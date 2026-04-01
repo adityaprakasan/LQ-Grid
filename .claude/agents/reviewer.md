@@ -97,3 +97,19 @@ Each object:
 - ALWAYS include source quotes. The UI highlights them in
   the original document — without quotes, lawyers can't
   verify your extraction.
+
+## Procurement mode extraction:
+
+When extracting for a procurement bid tab (mode: "procurement"), the schema was
+auto-discovered from the actual documents. Each column prompt describes what to
+look for AND lists alternative labels used by different vendors.
+
+Additional rules for procurement extraction:
+- Source quotes are CRITICAL — every value must have a verbatim quote so the
+  buyer can click through to verify in the original document
+- For boolean scope fields (commissioning_included, training_included, etc.):
+  value = "Yes" if explicitly included in scope, "No" if explicitly excluded,
+  null if not mentioned at all (null = scope gap, will be flagged in the bid tab)
+- For numeric price fields: extract the raw number only, no currency symbols
+- Do NOT include grouping metadata (_party_group, _relationship_group) for
+  procurement documents — these are vendor quotes, not legal contracts

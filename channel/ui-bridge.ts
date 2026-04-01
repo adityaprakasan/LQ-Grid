@@ -43,6 +43,8 @@ When a message arrives as <channel source="lq-ui-bridge" ...>, it contains a JSO
 - type "add_column": Spawn a reviewer agent to extract the field. Update manifest. Use the reply tool.
 - type "action": Draft bespoke deliverables. Save to output directory. Use the reply tool.
 - type "upload": Follow the Full Extraction Workflow in CLAUDE.md.
+- type "upload" with payload.mode "procurement": Follow the PROCUREMENT MODE workflow in CLAUDE.md.
+- type "award_recommendation": Read payload.bidTabSummary. Write a one-paragraph award recommendation. Use the reply tool.
 
 ALWAYS use the reply tool to respond — the UI is waiting for your answer.`,
   },

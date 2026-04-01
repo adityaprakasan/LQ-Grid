@@ -42,7 +42,11 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      'exceljs': path.resolve(__dirname, './node_modules/exceljs/dist/exceljs.bare.js'),
     },
+  },
+  optimizeDeps: {
+    include: ['exceljs'],
   },
   server: {
     port: 5173,

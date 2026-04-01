@@ -1,5 +1,5 @@
-import { useMemo, useCallback } from 'react';
-import { MessageSquare } from 'lucide-react';
+import { useMemo, useCallback, useState } from 'react';
+import { MessageSquare, Scale, Download, Star, PlusCircle } from 'lucide-react';
 import type { OutputType } from '@/types';
 import { useManifest } from '@/hooks/useManifest';
 import { useVerification } from '@/hooks/useVerification';
@@ -7,10 +7,12 @@ import { useSidebar } from '@/hooks/useSidebar';
 import { usePendingColumns } from '@/hooks/usePendingColumns';
 import { useGrouping } from '@/hooks/useGrouping';
 import { useCounterparties } from '@/hooks/useCounterparties';
+import { useProcurement } from '@/hooks/useProcurement';
 import { DEFAULT_MODEL } from '@/lib/models';
 import { getUniqueCounterparties } from '@/lib/counterpartyUtils';
 import { requestGroupExtraction } from '@/lib/groupExtraction';
-import { useState } from 'react';
+import { buildBidTab, computeWeightedScore } from '@/lib/procurementNormalize';
+import { procurementExport } from '@/lib/procurementExport';
 import { DataGrid } from '@/components/Grid/DataGrid';
 import { GridToolbar } from '@/components/Grid/GridToolbar';
 import { CellDetail } from '@/components/Sidebar/CellDetail';
@@ -23,6 +25,9 @@ import { CounterpartyProfile } from '@/components/Sidebar/CounterpartyProfile';
 import { CounterpartyList } from '@/components/Sidebar/CounterpartyList';
 import { DropZone } from '@/components/Upload/DropZone';
 import { ResizeHandle } from '@/components/ResizeHandle';
+import { BidTabView } from '@/components/Procurement/BidTabView';
+import { AdjustmentPanel } from '@/components/Procurement/AdjustmentPanel';
+import { WeightingPanel } from '@/components/Procurement/WeightingPanel';
 
 export default function App() {
   const { manifest, loading, error, clear: clearManifest } = useManifest();
@@ -34,6 +39,28 @@ export default function App() {
   const cp = useCounterparties(jobName);
   const [selectedModel, setSelectedModel] = useState(DEFAULT_MODEL);
   const [wrapText, setWrapText] = useState(false);
+  const [focusedAdjVendorId, setFocusedAdjVendorId] = useState<string | null>(null);
+  const [focusedAdjColId, setFocusedAdjColId] = useState<string | null>(null);
+  const [showRecommendation, setShowRecommendation] = useState(false);
+
+  // Procurement mode
+  const isProcurement = manifest?.mode === 'procurement';
+  const procurement = useProcurement(manifest?.job.name ?? '');
+
+  const bidTabRows = useMemo(
+    () => isProcurement && manifest ? buildBidTab(manifest, procurement.state) : [],
+    [manifest, isProcurement, procurement.state],
+  );
+
+  const weightedScores = useMemo(() => {
+    if (!isProcurement || !manifest?.vendors) return {};
+    return Object.fromEntries(
+      manifest.vendors.map(v => [
+        v.id,
+        computeWeightedScore(bidTabRows, v.id, procurement.state.weights),
+      ]),
+    );
+  }, [bidTabRows, manifest, isProcurement, procurement.state.weights]);
 
   const ext = useMemo(() => {
     if (!manifest) return null;
@@ -84,6 +111,49 @@ export default function App() {
       .catch(() => grp.setError(groupId));
   }, [grp, ext]);
 
+  const handleProcurementCellClick = useCallback((vendorId: string, colId: string) => {
+    if (!ext) return;
+    const row = ext.rows.find((r) => r._id === vendorId);
+    if (!row) return;
+    const cell = row.cells[colId];
+    const quote = cell?.source_quote ?? undefined;
+    const start = cell?.source_start ?? undefined;
+    const end = cell?.source_end ?? undefined;
+    const quotes = cell?.source_quotes ?? undefined;
+    sb.openDocPreview(vendorId, quote, start, end, quotes);
+  }, [ext, sb]);
+
+  const handleAdjustmentClick = useCallback((vendorId: string, colId: string) => {
+    setFocusedAdjVendorId(vendorId);
+    setFocusedAdjColId(colId);
+    sb.openAdjustment();
+  }, [sb]);
+
+  const handleGenerateRecommendation = useCallback(async () => {
+    if (!manifest) return;
+    const summary = bidTabRows.map(r => ({
+      field: r.label,
+      cells: r.cells.map(c => ({
+        vendor: manifest.vendors?.find(v => v.id === c.vendorId)?.name,
+        value: c.display,
+        colour: c.colour,
+      })),
+    }));
+    await fetch('http://localhost:3002/channel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'award_recommendation',
+        payload: {
+          jobName: manifest.job.name,
+          bidTabSummary: summary,
+          weights: procurement.state.weights,
+          adjustments: procurement.state.adjustments,
+        },
+      }),
+    });
+  }, [manifest, bidTabRows, procurement.state.weights, procurement.state.adjustments]);
+
   if (loading) {
     return (
       <div className="h-screen flex items-center justify-center bg-white">
@@ -111,24 +181,82 @@ export default function App() {
   return (
     <div className="h-screen flex flex-col bg-white">
       <Header onChat={sb.toggleChat} chatActive={sb.mode === 'chat'} />
-      <GridToolbar manifest={ext}
-        verifiedCount={ver.counts.verified} flaggedCount={ver.counts.flagged}
-        selectedModel={selectedModel} onModelChange={setSelectedModel}
-        onAddColumn={sb.openColumnEditor} onActions={sb.openActions}
-        onGrouping={sb.openGrouping} groupCount={grp.groups.length}
-        onCounterparties={sb.openCounterpartyList} partyCount={uniqueParties.length}
-        wrapText={wrapText} onToggleWrap={() => setWrapText((w) => !w)}
-        onClearGrid={handleClearGrid} />
+
+      {isProcurement ? (
+        <>
+          {/* Procurement toolbar */}
+          <div className="shrink-0 px-4 py-2 border-b border-slate-200 bg-slate-50
+            flex items-center gap-2 flex-wrap">
+            <button onClick={handleClearGrid}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold
+                rounded-lg border border-slate-200 bg-white text-slate-500
+                hover:bg-slate-50 hover:text-slate-700 transition-all mr-2">
+              <PlusCircle className="w-3.5 h-3.5" /> New Upload
+            </button>
+            <div className="w-px h-4 bg-slate-200 mr-1" />
+            <button onClick={sb.openWeighting}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold
+                rounded-lg border border-slate-200 bg-white text-slate-700
+                hover:bg-slate-50 transition-all">
+              <Scale className="w-3.5 h-3.5" /> Scoring Weights
+            </button>
+            <button onClick={() => procurementExport(manifest!, procurement.state, bidTabRows, weightedScores)}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold
+                rounded-lg border border-slate-200 bg-white text-slate-700
+                hover:bg-slate-50 transition-all">
+              <Download className="w-3.5 h-3.5" /> Export to Excel
+            </button>
+            <button onClick={handleGenerateRecommendation}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold
+                rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700
+                hover:bg-indigo-100 transition-all">
+              <Star className="w-3.5 h-3.5" /> Generate Recommendation
+            </button>
+          </div>
+
+          {/* Recommendation section */}
+          {procurement.state.recommendation && (
+            <div className="shrink-0 px-4 py-2 border-b border-slate-200 bg-amber-50">
+              <button
+                onClick={() => setShowRecommendation((v) => !v)}
+                className="text-xs font-semibold text-amber-800 hover:underline">
+                {showRecommendation ? 'Hide' : 'Show'} Award Recommendation
+              </button>
+              {showRecommendation && (
+                <p className="mt-1 text-xs text-amber-900 leading-relaxed whitespace-pre-wrap">
+                  {procurement.state.recommendation}
+                </p>
+              )}
+            </div>
+          )}
+        </>
+      ) : (
+        <GridToolbar manifest={ext}
+          verifiedCount={ver.counts.verified} flaggedCount={ver.counts.flagged}
+          selectedModel={selectedModel} onModelChange={setSelectedModel}
+          onAddColumn={sb.openColumnEditor} onActions={sb.openActions}
+          onGrouping={sb.openGrouping} groupCount={grp.groups.length}
+          onCounterparties={sb.openCounterpartyList} partyCount={uniqueParties.length}
+          wrapText={wrapText} onToggleWrap={() => setWrapText((w) => !w)}
+          onClearGrid={handleClearGrid} />
+      )}
 
       <div className="flex-1 flex overflow-hidden">
-        <DataGrid manifest={ext} columnOrder={cols.columnOrder}
-          selectedCell={sb.selectedCell}
-          groups={grp.groups} wrapText={wrapText} onGroupToggle={grp.toggleExpand}
-          onCellClick={sb.openCellDetail} onDocClick={sb.openDocPreview}
-          onColumnReorder={cols.setColumnOrder} getVerification={ver.getStatus}
-          onCounterpartyClick={sb.openCounterpartyProfile}
-          getConsentStatus={cp.getConsentStatus}
-          onDeleteRow={handleDeleteRow} />
+        {isProcurement ? (
+          <BidTabView manifest={manifest!} state={procurement.state}
+            rows={bidTabRows} weightedScores={weightedScores}
+            onCellClick={handleProcurementCellClick}
+            onAdjustmentClick={handleAdjustmentClick} />
+        ) : (
+          <DataGrid manifest={ext} columnOrder={cols.columnOrder}
+            selectedCell={sb.selectedCell}
+            groups={grp.groups} wrapText={wrapText} onGroupToggle={grp.toggleExpand}
+            onCellClick={sb.openCellDetail} onDocClick={sb.openDocPreview}
+            onColumnReorder={cols.setColumnOrder} getVerification={ver.getStatus}
+            onCounterpartyClick={sb.openCounterpartyProfile}
+            getConsentStatus={cp.getConsentStatus}
+            onDeleteRow={handleDeleteRow} />
+        )}
 
         <div className={`shrink-0 bg-white z-20 relative transition-[width,opacity] duration-300
           ease-out overflow-hidden ${sb.isOpen ? 'border-l border-slate-200 shadow-xl' : ''}`}
@@ -183,6 +311,29 @@ export default function App() {
                 onClose={sb.close} />
             )}
             {sb.mode === 'chat' && <AnalystChat onClose={sb.close} />}
+            {sb.mode === 'adjustment' && manifest && (
+              <AdjustmentPanel
+                manifest={manifest}
+                state={procurement.state}
+                focusedVendorId={focusedAdjVendorId}
+                focusedColId={focusedAdjColId}
+                onAdjustmentChange={(vId, cId, adj) => {
+                  if (adj === null) procurement.removeAdjustment(vId, cId);
+                  else procurement.setAdjustment(vId, cId, adj);
+                }}
+                onClose={sb.close}
+              />
+            )}
+            {sb.mode === 'weighting' && manifest && (
+              <WeightingPanel
+                manifest={manifest}
+                state={procurement.state}
+                rows={bidTabRows}
+                weightedScores={weightedScores}
+                onWeightChange={procurement.setWeight}
+                onClose={sb.close}
+              />
+            )}
           </div>
         </div>
       </div>

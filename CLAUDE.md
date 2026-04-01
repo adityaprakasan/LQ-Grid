@@ -109,6 +109,64 @@ data/contracts/ and src/ui/public/data/contracts/.
 5. Continue waves until all documents are extracted
 6. Reply confirming how many documents were processed
 
+### type: "upload" — PROCUREMENT MODE
+
+If `payload.mode === "procurement"`, use this flow instead of the standard contract review flow:
+
+**Step 1: Convert documents**
+```
+python3 src/pipeline/convert.py --input data/contracts/ --output data/output/texts/
+```
+
+**Step 2: Two-pass schema discovery**
+
+Pass 1 — Scan each vendor document (run in parallel, one agent per doc):
+- For each .txt file in data/output/texts/, spawn a `procurement-discoverer` agent
+- Each agent reads one document and returns a field inventory JSON
+- Collect all field inventories
+
+Pass 2 — Synthesize unified schema:
+- Spawn one `procurement-synthesizer` agent
+- Pass it: all field inventories, the job name, output path = `data/output/schemas/{jobName}-discovered.json`
+- Agent writes schema to disk and confirms
+
+If synthesis returns an empty schema or errors: reply to UI with error message, stop.
+Ensure `data/output/schemas/` directory exists: `mkdir -p data/output/schemas/`
+
+**Step 3: Extract**
+Spawn Sonnet reviewer agents using the discovered schema:
+- 10 parallel agents per wave, 5 vendor docs each
+- Each agent uses: `data/output/schemas/{jobName}-discovered.json`
+- Write results to `data/output/results/batch-NNN.json`
+
+**Step 4: Build manifest**
+```
+python3 src/pipeline/format_for_ui.py \
+  --results data/output/results/ \
+  --schema data/output/schemas/{jobName}-discovered.json \
+  --output data/output/ui-manifest.json \
+  --contracts data/contracts/ \
+  --mode procurement \
+  --job-name "{jobName}"
+cp data/output/ui-manifest.json src/ui/public/data/output/ui-manifest.json
+```
+
+**Step 5: Reply**
+Use the reply tool: "Processed {N} vendor quotes. Discovered {M} comparable fields. Bid tab is ready."
+
+### type: "award_recommendation"
+
+A user has clicked "Generate recommendation" on a procurement bid tab.
+
+1. Read `payload.bidTabSummary` (contains vendors, adjustedTotals, weightedScores, scopeGaps)
+2. Write a one-paragraph award recommendation as an experienced procurement manager:
+   - Name the recommended vendor
+   - State the commercially adjusted price and weighted score
+   - Note 1-2 key reasons (e.g., best price + shortest lead time)
+   - Note any scope gaps that were factored in
+   - Keep it under 150 words — this goes in an Excel cell
+3. Use the reply tool with the request_id
+
 ### type: "query" (Analyst chat)
 
 1. Read data/output/ui-manifest.json

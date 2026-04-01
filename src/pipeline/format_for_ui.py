@@ -142,7 +142,8 @@ def build_cell(raw_cell: dict, col_type: str) -> dict:
 
 
 def build_manifest(
-    schema: dict, results: list[dict], job_name: str | None = None
+    schema: dict, results: list[dict], job_name: str | None = None,
+    mode: str = 'contract_review',
 ) -> dict:
     """Build the complete ui-manifest.json structure."""
     columns_def = schema["columns"]
@@ -159,6 +160,10 @@ def build_manifest(
             "sortable": True,
             "filterable": True,
             "group": col.get("group"),
+            # NEW: procurement fields — pass through if present in schema
+            "numeric": col.get("numeric", False),
+            "lowerIsBetter": col.get("lowerIsBetter", True),
+            "outputType": col.get("outputType"),
         })
 
     # Build rows
@@ -172,9 +177,12 @@ def build_manifest(
         cells = {}
         row_has_failure = False
 
+        # Support both flat {"col_id": {...}} and nested {"cells": {"col_id": {...}}}
+        nested_cells = doc_result.get("cells", {})
+
         for col in columns_def:
             col_id = col["id"]
-            raw_cell = doc_result.get(col_id, {})
+            raw_cell = nested_cells.get(col_id) or doc_result.get(col_id, {})
 
             if not isinstance(raw_cell, dict):
                 # Handle case where value is a plain string
@@ -211,8 +219,21 @@ def build_manifest(
     total_cells = len(rows) * len(columns_def)
     name = job_name or schema.get("name", "Untitled Review")
 
+    vendors = None
+    if mode == 'procurement':
+        from pathlib import Path as _Path
+        vendors = [
+            {
+                "id": row["_id"],
+                "name": _Path(row["_document"]).stem,
+                "document": row["_document"],
+            }
+            for row in rows
+        ]
+
     return {
         "schema_version": "1.0",
+        "mode": mode,
         "job": {
             "name": name,
             "task": schema.get("description", ""),
@@ -230,6 +251,7 @@ def build_manifest(
         },
         "columns": manifest_columns,
         "rows": rows,
+        **({"vendors": vendors} if vendors is not None else {}),
     }
 
 
@@ -252,6 +274,11 @@ def main():
     parser.add_argument(
         "--contracts", help="Original contracts dir (to map .txt back to .pdf/.docx)"
     )
+    parser.add_argument(
+        '--mode', default='contract_review',
+        choices=['contract_review', 'procurement'],
+        help='Manifest mode (default: contract_review)',
+    )
     args = parser.parse_args()
 
     results_dir = Path(args.results)
@@ -265,7 +292,7 @@ def main():
     if not results:
         print("No results found. Creating empty manifest.")
 
-    manifest = build_manifest(schema, results, args.job_name)
+    manifest = build_manifest(schema, results, args.job_name, mode=args.mode)
 
     # Map .txt document names back to original extensions
     if args.contracts:

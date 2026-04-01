@@ -2,9 +2,10 @@ import { useState, useRef } from 'react';
 import { Upload, FileText, Loader2, Check, AlertCircle, X, ArrowRight } from 'lucide-react';
 import { SchemaPicker } from './SchemaPicker';
 import { CustomSchemaEditor, type CustomColumn } from './CustomSchemaEditor';
+import { ProcessingView } from './ProcessingView';
 
 const RELAY = 'http://localhost:3002';
-const ACCEPTED = new Set(['.pdf', '.docx', '.doc', '.txt', '.md']);
+const ACCEPTED = new Set(['.pdf', '.docx', '.doc', '.txt', '.md', '.xlsx', '.xls', '.csv', '.zip']);
 
 export function DropZone() {
   const [drag, setDrag] = useState(false);
@@ -15,29 +16,39 @@ export function DropZone() {
   const [error, setError] = useState('');
   const [engine, setEngine] = useState<'claude' | 'isaacus'>('claude');
   const [apiKey, setApiKey] = useState('');
+  const [mode, setMode] = useState<'contract_review' | 'procurement'>('contract_review');
+  const [jobName, setJobName] = useState('');
   const ref = useRef<HTMLInputElement>(null);
 
   const validCustom = customCols.filter(c => c.label && c.prompt).length;
-  const ready = files.length > 0 && schema != null
-    && (schema !== 'custom' || validCustom > 0);
+  const ready = files.length > 0
+    && (mode === 'procurement'
+      ? jobName.trim().length > 0
+      : schema != null && (schema !== 'custom' || validCustom > 0));
 
   const accept = (list: File[]) => {
     const ok = list.filter(f =>
       ACCEPTED.has('.' + (f.name.split('.').pop() || '').toLowerCase()));
-    if (!ok.length) { setError('No supported files (PDF, DOCX, TXT)'); return; }
+    if (!ok.length) { setError('No supported files (PDF, DOCX, XLSX, CSV, ZIP, TXT)'); return; }
     setFiles(ok);
     setError('');
   };
 
   const start = async () => {
-    if (!ready || !schema) return;
+    if (!ready) return;
+    if (mode === 'contract_review' && !schema) return;
     setPhase('uploading');
     const form = new FormData();
     for (const f of files) form.append('file', f);
-    form.append('schema', schema);
-    if (schema === 'custom')
-      form.append('custom_columns',
-        JSON.stringify(customCols.filter(c => c.label && c.prompt)));
+    form.append('mode', mode);
+    if (mode === 'procurement') {
+      form.append('job_name', jobName.trim());
+    } else {
+      form.append('schema', schema!);
+      if (schema === 'custom')
+        form.append('custom_columns',
+          JSON.stringify(customCols.filter(c => c.label && c.prompt)));
+    }
     form.append('engine', engine);
     if (engine === 'isaacus' && apiKey) form.append('api_key', apiKey);
     try {
@@ -60,32 +71,63 @@ export function DropZone() {
     e.target.value = '';
   };
 
-  if (phase !== 'idle') {
+  if (phase === 'uploading') {
     return (
       <div className="flex-1 flex items-center justify-center p-8">
-        <div className={`w-full max-w-lg border-2 border-dashed rounded-xl p-12 text-center
-          ${phase === 'done' ? 'border-emerald-300 bg-emerald-50' : 'border-slate-300'}`}>
-          {phase !== 'done' ? (<>
-              <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mx-auto mb-3" />
-              <p className="text-lg font-semibold text-slate-700">
-                {phase === 'uploading' ? `Uploading ${files.length} files...` : 'Processing...'}</p>
-              {phase === 'processing' && <p className="text-sm text-slate-500 mt-1">
-                {engine === 'isaacus' ? 'Isaacus is extracting data' : 'Claude is converting and extracting data'}</p>}
-          </>) : (<>
-              <Check className="w-8 h-8 text-emerald-600 mx-auto mb-3" />
-              <p className="text-lg font-semibold text-emerald-700">{files.length} contracts uploaded</p>
-              <p className="text-sm text-emerald-600 mt-1">Grid will populate automatically</p>
-          </>)}
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
+          <p className="text-sm font-semibold text-slate-700">Uploading {files.length} file{files.length !== 1 ? 's' : ''}…</p>
         </div>
       </div>
+    );
+  }
+
+  if (phase === 'processing' || phase === 'done') {
+    return (
+      <ProcessingView
+        fileCount={files.length}
+        mode={mode}
+        jobName={mode === 'procurement' ? jobName : undefined}
+      />
     );
   }
 
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="max-w-3xl mx-auto py-10 px-6">
-        <input ref={ref} type="file" multiple accept=".pdf,.docx,.doc,.txt,.md"
+        <input ref={ref} type="file" multiple accept=".pdf,.docx,.doc,.txt,.md,.xlsx,.xls,.csv,.zip"
           className="hidden" onChange={pick} />
+
+        {/* Mode toggle */}
+        <div className="flex justify-center mb-6">
+          <div className="inline-flex p-0.5 bg-slate-100 rounded-lg text-xs font-medium">
+            {(['contract_review', 'procurement'] as const).map(m => (
+              <button key={m} onClick={() => setMode(m)}
+                className={`px-3 py-1.5 rounded-md transition-all
+                  ${mode === m ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'}`}>
+                {m === 'contract_review' ? 'Contract Review' : 'Procurement / Bid Comparison'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Job name input (procurement mode only) */}
+        {mode === 'procurement' && (
+          <div className="mb-6">
+            <label className="block text-sm font-semibold text-slate-700 mb-2">
+              Job name
+            </label>
+            <input
+              type="text"
+              value={jobName}
+              onChange={e => setJobName(e.target.value)}
+              placeholder="e.g. Transformer Supply 2024"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg
+                focus:outline-none focus:ring-2 focus:ring-indigo-500
+                focus:border-transparent placeholder:text-slate-400"
+            />
+          </div>
+        )}
 
         {/* File drop / file summary */}
         {files.length === 0 ? (
@@ -104,7 +146,7 @@ export function DropZone() {
                 Drop contracts here
               </p>
               <p className="text-sm text-slate-500">
-                PDF, DOCX, or TXT &mdash; or click to browse
+                PDF, DOCX, XLSX, CSV, ZIP &mdash; or click to browse
               </p>
             </div>
           </div>
@@ -141,10 +183,10 @@ export function DropZone() {
         )}
 
         {/* Schema selection */}
-        <SchemaPicker selected={schema} onSelect={setSchema} />
+        <SchemaPicker selected={schema} onSelect={setSchema} hidden={mode === 'procurement'} />
 
         {/* Custom column editor */}
-        {schema === 'custom' && (
+        {mode === 'contract_review' && schema === 'custom' && (
           <CustomSchemaEditor columns={customCols} onChange={setCustomCols} />
         )}
 

@@ -30,6 +30,10 @@ export interface Column {
   sortable: boolean;
   filterable: boolean;
   group: string | null;
+  /** If true, delta % and weighted scoring apply to this column */
+  numeric?: boolean;
+  /** For numeric columns: true = lower value is better (price, lead time); false = higher is better (warranty, margin) */
+  lowerIsBetter?: boolean;
 }
 
 /** A single source reference for highlighting */
@@ -76,6 +80,13 @@ export interface DocumentGroup {
   cells?: Record<string, Cell>;
 }
 
+/** A vendor in a procurement bid tab */
+export interface Vendor {
+  id: string;        // same as row._id
+  name: string;      // display name (default: filename stem, editable)
+  document: string;  // original filename
+}
+
 /** The full ui-manifest.json structure */
 export interface Manifest {
   schema_version: string;
@@ -83,6 +94,10 @@ export interface Manifest {
   summary: Summary;
   columns: Column[];
   rows: Row[];
+  /** Procurement mode — when set, renders as bid tab instead of grid */
+  mode?: 'contract_review' | 'procurement';
+  /** One entry per vendor document (procurement mode only) */
+  vendors?: Vendor[];
 }
 
 /** Verification entry for a single cell */
@@ -173,4 +188,62 @@ export type SidebarMode =
   | 'actions'
   | 'grouping'
   | 'counterparty-profile'
-  | 'counterparty-list';
+  | 'counterparty-list'
+  | 'adjustment'
+  | 'weighting';
+
+// ── Procurement bid tab types ─────────────────────────────────────────────
+
+/** Scope inclusion status for a vendor × field pair */
+export type ScopeStatus = 'included' | 'excluded' | 'not_mentioned';
+
+/** A manual cost adjustment applied to a vendor for a specific field */
+export interface Adjustment {
+  amount: number;   // USD, positive = add cost, negative = credit
+  note: string;
+}
+
+/**
+ * All procurement comparison state — stored in localStorage,
+ * never written to the manifest. Keyed by lq-procurement:{jobName}.
+ */
+export interface ProcurementState {
+  jobName: string;
+  /** Display name overrides: vendorId → name */
+  vendorNames: Record<string, string>;
+  /** Cost-of-exception adjustments: `${vendorId}:${colId}` → Adjustment */
+  adjustments: Record<string, Adjustment>;
+  /** Scoring weights: colId → 0–1, must sum to 1.0 */
+  weights: Record<string, number>;
+  /** Scope gap overrides: `${colId}:${vendorId}` → ScopeStatus */
+  scopeGapOverrides: Record<string, ScopeStatus>;
+  /** Free-text notes per vendor */
+  clarificationNotes: Record<string, string>;
+  /** Claude-generated award recommendation text */
+  recommendation: string | null;
+  recommendationGeneratedAt: string | null;
+}
+
+/** One row in the transposed bid tab — represents one schema field */
+export interface BidTabRow {
+  colId: string;
+  label: string;
+  isNumeric: boolean;
+  lowerIsBetter: boolean;
+  cells: BidTabCell[];
+  bestVendorId: string | null;
+  hasGap: boolean;
+}
+
+/** One cell in the bid tab — one vendor × one field */
+export interface BidTabCell {
+  vendorId: string;
+  rawValue: string | null;
+  display: string;
+  /** Percentage worse than best vendor (positive = worse). null for non-numeric. */
+  deltaVsBest: number | null;
+  colour: 'green' | 'amber' | 'red' | 'gap' | 'neutral';
+  adjustment: Adjustment | null;
+  adjustedValue: number | null;
+  sourceQuote: string | null;
+}
